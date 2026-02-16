@@ -8,10 +8,10 @@ function AchievementCard({ achievement, earned }: { achievement: Achievement; ea
 
   return (
     <div
-      className={`relative p-5 rounded-lg border transition-all duration-200 ${
+      className={`relative p-5 rounded-xl transition-all duration-200 ${
         isUnlocked
-          ? 'bg-slate-800 border-indigo-500/40 hover:border-indigo-500/60 shadow-lg shadow-indigo-500/5'
-          : 'bg-slate-800/60 border-slate-700 hover:border-slate-600'
+          ? 'glass-card achievement-shine border-indigo-500/40 hover:border-indigo-500/60 shadow-lg shadow-indigo-500/5'
+          : 'glass-card opacity-70 hover:opacity-90'
       }`}
     >
       <div className="flex items-start gap-3">
@@ -47,11 +47,11 @@ export function AchievementsPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-800 rounded-lg border border-slate-700" />
+      <div className="space-y-6 page-enter">
+        <div className="h-16 skeleton" />
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-32 bg-slate-800 rounded-lg border border-slate-700" />
+            <div key={i} className="h-32 skeleton" />
           ))}
         </div>
       </div>
@@ -100,10 +100,10 @@ export function AchievementsPage() {
           <button
             key={cat}
             onClick={() => setFilter(cat)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 capitalize ${
+            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 capitalize ${
               filter === cat
                 ? 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/30'
-                : 'bg-slate-800 text-slate-400 border border-slate-700 hover:border-slate-600'
+                : 'glass-card text-slate-400 hover:text-slate-300'
             }`}
           >
             {cat}

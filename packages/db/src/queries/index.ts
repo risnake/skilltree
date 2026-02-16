@@ -9,6 +9,7 @@ import type {
   UserAchievement,
   Streak,
   UserStats,
+  ChatMessage,
 } from '../models/index.js';
 
 // ─── Categories ──────────────────────────────────────────────
@@ -243,6 +244,26 @@ export function updateStreak(date: string): Streak {
   }
 
   return db.prepare('SELECT * FROM streaks WHERE id = ?').get(result.lastInsertRowid) as Streak;
+}
+
+// ─── Chat Messages ──────────────────────────────────────────
+
+export function getChatMessages(limit: number = 50): ChatMessage[] {
+  return getDb().prepare(
+    'SELECT * FROM chat_messages ORDER BY created_at ASC LIMIT ?'
+  ).all(limit) as ChatMessage[];
+}
+
+export function createChatMessage(role: string, content: string, metadata: string = '{}'): ChatMessage {
+  const db = getDb();
+  const result = db.prepare(
+    'INSERT INTO chat_messages (role, content, metadata) VALUES (?, ?, ?)'
+  ).run(role, content, metadata);
+  return db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(result.lastInsertRowid) as ChatMessage;
+}
+
+export function clearChatHistory(): void {
+  getDb().prepare('DELETE FROM chat_messages').run();
 }
 
 // ─── Stats ───────────────────────────────────────────────────

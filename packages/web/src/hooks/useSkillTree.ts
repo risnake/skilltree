@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type LogRequest } from '../api/client';
 
+const ALL_QUERY_KEYS = ['stats', 'graph', 'skills', 'achievements', 'streaks', 'suggestions', 'chatHistory'];
+
 export function useStats() {
   return useQuery({
     queryKey: ['stats'],
@@ -55,12 +57,41 @@ export function useLogSession() {
   return useMutation({
     mutationFn: (data: LogRequest) => api.logSession(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['stats'] });
-      queryClient.invalidateQueries({ queryKey: ['graph'] });
-      queryClient.invalidateQueries({ queryKey: ['skills'] });
-      queryClient.invalidateQueries({ queryKey: ['achievements'] });
-      queryClient.invalidateQueries({ queryKey: ['streaks'] });
-      queryClient.invalidateQueries({ queryKey: ['suggestions'] });
+      for (const key of ALL_QUERY_KEYS) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
+  });
+}
+
+export function useChatHistory() {
+  return useQuery({
+    queryKey: ['chatHistory'],
+    queryFn: () => api.getChatHistory(),
+    staleTime: 10000,
+  });
+}
+
+export function useSendChat() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (message: string) => api.sendChatMessage(message),
+    onSuccess: () => {
+      for (const key of ALL_QUERY_KEYS) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
+  });
+}
+
+export function useClearChat() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => api.clearChatHistory(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['chatHistory'] });
     },
   });
 }

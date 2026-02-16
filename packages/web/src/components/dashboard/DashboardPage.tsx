@@ -1,9 +1,10 @@
+import { Link } from 'react-router-dom';
 import { useStats, useSuggestions, useStreaks } from '../../hooks/useSkillTree';
 import { getMasteryColor, getMasteryName, getPlayerLevel, getXPProgress } from '../../lib/mastery';
 
 function StatCard({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color?: string }) {
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-5 transition-all duration-200 hover:border-slate-600">
+    <div className="glass-card stat-glow p-5">
       <p className="text-xs text-slate-400 uppercase tracking-wider mb-1">{label}</p>
       <p className={`text-2xl font-bold ${color ?? 'text-slate-100'}`}>{value}</p>
       {sub && <p className="text-xs text-slate-500 mt-1">{sub}</p>}
@@ -17,9 +18,15 @@ function ActivityChart({ data }: { data: { date: string; count: number }[] }) {
   const barWidth = 100 / data.length;
 
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-5">
+    <div className="glass-card p-5">
       <h3 className="text-sm font-semibold text-slate-300 mb-4">Activity (Last 14 Days)</h3>
       <svg viewBox="0 0 100 40" className="w-full h-32" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="bar-gradient" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#818cf8" />
+            <stop offset="100%" stopColor="#6366f1" />
+          </linearGradient>
+        </defs>
         {data.map((d, i) => {
           const height = (d.count / maxCount) * 32;
           return (
@@ -30,8 +37,8 @@ function ActivityChart({ data }: { data: { date: string; count: number }[] }) {
                 width={barWidth * 0.7}
                 height={height}
                 rx={1}
-                fill={d.count > 0 ? '#6366f1' : '#334155'}
-                opacity={d.count > 0 ? 0.85 : 0.4}
+                fill={d.count > 0 ? 'url(#bar-gradient)' : '#334155'}
+                opacity={d.count > 0 ? 0.9 : 0.4}
               />
             </g>
           );
@@ -48,7 +55,7 @@ function ActivityChart({ data }: { data: { date: string; count: number }[] }) {
 
 function TopSkills({ skills }: { skills: Array<{ name: string; total_xp: number; mastery_level: number; category_name: string }> }) {
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-5">
+    <div className="glass-card p-5">
       <h3 className="text-sm font-semibold text-slate-300 mb-4">Top Skills</h3>
       <div className="space-y-3">
         {skills.slice(0, 5).map((skill) => {
@@ -87,7 +94,7 @@ function TopSkills({ skills }: { skills: Array<{ name: string; total_xp: number;
 
 function RecentActivity({ logs }: { logs: Array<{ id?: number; skill_name: string; xp_earned: number; logged_at: string; notes?: string }> }) {
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-5">
+    <div className="glass-card p-5">
       <h3 className="text-sm font-semibold text-slate-300 mb-4">Recent Activity</h3>
       <div className="space-y-2">
         {logs.slice(0, 10).map((log, i) => (
@@ -104,7 +111,12 @@ function RecentActivity({ logs }: { logs: Array<{ id?: number; skill_name: strin
             </div>
           </div>
         ))}
-        {logs.length === 0 && <p className="text-sm text-slate-500">No activity yet. Start logging!</p>}
+        {logs.length === 0 && (
+          <div className="text-center py-4">
+            <p className="text-sm text-slate-500">No activity yet</p>
+            <Link to="/log" className="text-xs text-indigo-400 hover:text-indigo-300 mt-1 inline-block">Start a chat to log your first session</Link>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -112,7 +124,7 @@ function RecentActivity({ logs }: { logs: Array<{ id?: number; skill_name: strin
 
 function CategoryGrid({ categories }: { categories: Array<{ name: string; color: string; skill_count: number; total_xp: number }> }) {
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-5">
+    <div className="glass-card p-5">
       <h3 className="text-sm font-semibold text-slate-300 mb-4">Categories</h3>
       <div className="grid grid-cols-2 gap-3">
         {categories.map((cat) => (
@@ -137,7 +149,7 @@ function CategoryGrid({ categories }: { categories: Array<{ name: string; color:
 function SuggestionCards({ suggestions }: { suggestions: Array<{ type: string; skillName?: string; categoryName?: string; reason: string; priority: number }> }) {
   if (!suggestions.length) return null;
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-5">
+    <div className="glass-card p-5">
       <h3 className="text-sm font-semibold text-slate-300 mb-4">Suggestions</h3>
       <div className="space-y-2">
         {suggestions.slice(0, 4).map((sug, i) => (
@@ -164,15 +176,15 @@ export function DashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="grid grid-cols-4 gap-4">
+      <div className="space-y-6 page-enter">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-slate-800 rounded-lg border border-slate-700" />
+            <div key={i} className="h-24 skeleton" />
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="h-48 bg-slate-800 rounded-lg border border-slate-700" />
-          <div className="h-48 bg-slate-800 rounded-lg border border-slate-700" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="h-48 skeleton" />
+          <div className="h-48 skeleton" />
         </div>
       </div>
     );

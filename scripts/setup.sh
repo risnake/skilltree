@@ -6,6 +6,14 @@ echo "Setting up Skill Tree..."
 # Create data directory
 mkdir -p data
 
+# Copy .env.example to .env if missing
+if [ ! -f .env ]; then
+  if [ -f .env.example ]; then
+    cp .env.example .env
+    echo "Created .env from .env.example — add your OPENROUTER_API_KEY"
+  fi
+fi
+
 # Install dependencies
 echo "Installing dependencies..."
 bun install

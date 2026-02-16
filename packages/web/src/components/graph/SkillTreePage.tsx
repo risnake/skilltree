@@ -13,9 +13,9 @@ export function SkillTreePage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-48 bg-slate-800 rounded animate-pulse" />
-        <div className="h-[600px] bg-slate-800 border border-slate-700 rounded-lg animate-pulse flex items-center justify-center">
+      <div className="space-y-4 page-enter">
+        <div className="h-8 w-48 skeleton" />
+        <div className="h-[600px] skeleton flex items-center justify-center">
           <p className="text-slate-500 text-sm">Loading skill tree...</p>
         </div>
       </div>
@@ -33,7 +33,7 @@ export function SkillTreePage() {
     );
   }
 
-  const { nodes, edges } = data!;
+  const { nodes, edges, categories } = data!;
 
   return (
     <div className="space-y-4">
@@ -47,7 +47,7 @@ export function SkillTreePage() {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 bg-slate-800 border border-slate-700 rounded-lg px-4 py-3">
+      <div className="flex flex-wrap items-center gap-4 glass-card px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="text-[10px] text-slate-500 uppercase tracking-wider">Mastery:</span>
           {MASTERY_LEVELS.map((m) => (
@@ -77,9 +77,9 @@ export function SkillTreePage() {
       </div>
 
       {/* Graph */}
-      <div className="bg-slate-800/50 border border-slate-700 rounded-lg overflow-hidden" style={{ height: '600px' }}>
+      <div className="glass-card graph-glow overflow-hidden" style={{ height: '600px' }}>
         {nodes.length > 0 ? (
-          <SkillTreeGraph nodes={nodes} edges={edges} />
+          <SkillTreeGraph nodes={nodes} edges={edges} categories={categories ?? []} />
         ) : (
           <div className="flex items-center justify-center h-full">
             <div className="text-center">

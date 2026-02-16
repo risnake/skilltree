@@ -84,3 +84,11 @@ export interface SkillDetail extends Skill {
   category_color: string;
   category_icon: string;
 }
+
+export interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  metadata: string;
+  created_at: string;
+}

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as d3 from 'd3';
-import type { GraphNode, GraphEdge } from '../../api/client';
-import { getMasteryColor, getMasteryName, getXPProgress } from '../../lib/mastery';
+import type { GraphNode, GraphEdge, CategoryHub } from '../../api/client';
+import { getMasteryColor, getMasteryName, getXPProgress, getPlayerLevel } from '../../lib/mastery';
 
 interface SimNode extends d3.SimulationNodeDatum {
-  id: number;
+  id: number | string;
   name: string;
   category_id: number;
   category_name: string;
@@ -13,6 +13,8 @@ interface SimNode extends d3.SimulationNodeDatum {
   mastery_level: number;
   log_count: number;
   radius: number;
+  isHub?: boolean;
+  isCenter?: boolean;
 }
 
 interface SimEdge extends d3.SimulationLinkDatum<SimNode> {
@@ -27,15 +29,6 @@ interface DetailData {
 
 function nodeRadius(xp: number): number {
   return Math.min(60, 15 + Math.sqrt(xp) * 0.5);
-}
-
-function edgeDistance(type: string): number {
-  switch (type) {
-    case 'prerequisite': return 150;
-    case 'parent_child': return 100;
-    case 'related': return 200;
-    default: return 150;
-  }
 }
 
 function DetailPanel({ detail, onClose }: { detail: DetailData; onClose: () => void }) {
@@ -105,9 +98,10 @@ function DetailPanel({ detail, onClose }: { detail: DetailData; onClose: () => v
 interface SkillTreeGraphProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  categories: CategoryHub[];
 }
 
-export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
+export function SkillTreeGraph({ nodes, edges, categories }: SkillTreeGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -115,7 +109,8 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
   const [detail, setDetail] = useState<DetailData | null>(null);
 
   const getConnected = useCallback(
-    (nodeId: number): { name: string; type: string }[] => {
+    (nodeId: number | string): { name: string; type: string }[] => {
+      if (typeof nodeId === 'string') return [];
       const result: { name: string; type: string }[] = [];
       const nodeMap = new Map(nodes.map((n) => [n.id, n]));
       for (const e of edges) {
@@ -143,6 +138,14 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
     // Clear previous render
     svg.selectAll('*').remove();
 
+    const cx = width / 2;
+    const cy = height / 2;
+    const R = Math.min(width, height) * 0.3;
+
+    // Compute total XP across all skills for player level
+    const totalXP = nodes.reduce((sum, n) => sum + n.total_xp, 0);
+    const playerLevel = getPlayerLevel(totalXP);
+
     // Arrow marker for prerequisite edges
     const defs = svg.append('defs');
     defs
@@ -158,14 +161,66 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
       .attr('d', 'M0,-5L10,0L0,5')
       .attr('fill', '#475569');
 
-    // Build simulation data
-    const simNodes: SimNode[] = nodes.map((n) => ({
-      ...n,
-      radius: nodeRadius(n.total_xp),
-    }));
+    // Build center node
+    const centerNode: SimNode = {
+      id: 'center',
+      name: `Lv ${playerLevel}`,
+      category_id: 0,
+      category_name: '',
+      category_color: '#6366f1',
+      total_xp: totalXP,
+      mastery_level: 0,
+      log_count: 0,
+      radius: 50,
+      isCenter: true,
+      fx: cx,
+      fy: cy,
+    };
 
-    const nodeMap = new Map(simNodes.map((n) => [n.id, n]));
+    // Build hub nodes positioned evenly on the circle
+    const hubNodes: SimNode[] = categories.map((cat, i) => {
+      const angle = (2 * Math.PI * i) / categories.length - Math.PI / 2;
+      return {
+        id: `hub-${cat.id}`,
+        name: cat.name,
+        category_id: cat.id,
+        category_name: cat.name,
+        category_color: cat.color,
+        total_xp: cat.total_xp,
+        mastery_level: 0,
+        log_count: 0,
+        radius: 40,
+        isHub: true,
+        fx: cx + R * Math.cos(angle),
+        fy: cy + R * Math.sin(angle),
+      };
+    });
 
+    // Map from category_id to hub angle for positioning skills
+    const hubAngleMap = new Map<number, number>();
+    categories.forEach((cat, i) => {
+      const angle = (2 * Math.PI * i) / categories.length - Math.PI / 2;
+      hubAngleMap.set(cat.id, angle);
+    });
+
+    // Build skill nodes, positioned initially near their category hub
+    const skillNodes: SimNode[] = nodes.map((n) => {
+      const angle = hubAngleMap.get(n.category_id) ?? 0;
+      const jitterAngle = angle + (Math.random() - 0.5) * 0.5;
+      const jitterR = R * 0.6 + (Math.random() - 0.5) * 40;
+      return {
+        ...n,
+        radius: nodeRadius(n.total_xp),
+        x: cx + jitterR * Math.cos(jitterAngle),
+        y: cy + jitterR * Math.sin(jitterAngle),
+      };
+    });
+
+    // All simulation nodes
+    const simNodes: SimNode[] = [centerNode, ...hubNodes, ...skillNodes];
+    const nodeMap = new Map<number | string, SimNode>(simNodes.map((n) => [n.id, n]));
+
+    // Build simulation edges (only between skill nodes)
     const simEdges: SimEdge[] = edges
       .filter((e) => nodeMap.has(e.source) && nodeMap.has(e.target))
       .map((e) => ({
@@ -188,20 +243,97 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
 
     svg.call(zoom);
 
-    // Edges
+    // Edge group - use paths for curves
     const edgeGroup = g.append('g').attr('class', 'edges');
     const edgeSelection = edgeGroup
-      .selectAll<SVGLineElement, SimEdge>('line')
+      .selectAll<SVGPathElement, SimEdge>('path')
       .data(simEdges)
-      .join('line')
-      .attr('class', (d) => `edge-line ${d.edge_type}`)
+      .join('path')
+      .attr('class', (d) => `edge-path ${d.edge_type}`)
+      .attr('fill', 'none')
+      .attr('stroke', '#475569')
+      .attr('stroke-width', (d) => (d.edge_type === 'parent_child' ? 2 : 1))
+      .attr('stroke-dasharray', (d) => (d.edge_type === 'related' ? '6,3' : 'none'))
       .attr('marker-end', (d) => (d.edge_type === 'prerequisite' ? 'url(#arrow)' : ''));
 
-    // Node groups
+    // Hub node group
+    const hubGroup = g.append('g').attr('class', 'hubs');
+
+    // Center hub
+    const centerGroup = hubGroup
+      .append('g')
+      .attr('class', 'center-hub')
+      .attr('transform', `translate(${cx},${cy})`);
+
+    centerGroup
+      .append('circle')
+      .attr('r', 50)
+      .attr('fill', '#6366f120')
+      .attr('stroke', '#6366f1')
+      .attr('stroke-width', 3);
+
+    centerGroup
+      .append('text')
+      .attr('text-anchor', 'middle')
+      .attr('dominant-baseline', 'central')
+      .attr('fill', '#c7d2fe')
+      .attr('font-size', '20px')
+      .attr('font-weight', 'bold')
+      .text(playerLevel.toString());
+
+    centerGroup
+      .append('text')
+      .attr('text-anchor', 'middle')
+      .attr('y', -24)
+      .attr('fill', '#818cf8')
+      .attr('font-size', '9px')
+      .attr('font-weight', '600')
+      .attr('letter-spacing', '1px')
+      .text('LEVEL');
+
+    // Category hub nodes
+    const hubSelection = hubGroup
+      .selectAll<SVGGElement, SimNode>('g.category-hub')
+      .data(hubNodes)
+      .join('g')
+      .attr('class', 'category-hub')
+      .attr('transform', (d) => `translate(${d.fx},${d.fy})`);
+
+    // Hub outer circle
+    hubSelection
+      .append('circle')
+      .attr('r', 40)
+      .attr('fill', (d) => d.category_color + '33')
+      .attr('stroke', (d) => d.category_color)
+      .attr('stroke-width', 3);
+
+    // Hub icon emoji
+    hubSelection
+      .append('text')
+      .attr('text-anchor', 'middle')
+      .attr('dominant-baseline', 'central')
+      .attr('font-size', '20px')
+      .text((d) => {
+        const cat = categories.find((c) => c.id === d.category_id);
+        return cat?.icon ?? '';
+      });
+
+    // Hub label below
+    hubSelection
+      .append('text')
+      .attr('class', 'node-label')
+      .attr('text-anchor', 'middle')
+      .attr('y', 54)
+      .attr('fill', (d) => d.category_color)
+      .attr('font-size', '11px')
+      .attr('font-weight', '600')
+      .text((d) => d.name);
+
+    // Skill node groups
     const nodeGroup = g.append('g').attr('class', 'nodes');
     const nodeSelection = nodeGroup
       .selectAll<SVGGElement, SimNode>('g')
-      .data(simNodes)
+      .data(skillNodes)
       .join('g')
       .attr('cursor', 'pointer');
 
@@ -228,9 +360,12 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
       .append('text')
       .attr('class', 'node-label')
       .attr('dy', (d) => d.radius + 14)
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#94a3b8')
+      .attr('font-size', '10px')
       .text((d) => d.name);
 
-    // Drag behavior
+    // Drag behavior for skill nodes only (not hubs)
     const drag = d3
       .drag<SVGGElement, SimNode>()
       .on('start', (event, d) => {
@@ -250,7 +385,7 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
 
     nodeSelection.call(drag);
 
-    // Hover interactions
+    // Hover interactions on skill nodes
     nodeSelection
       .on('mouseenter', (event, d) => {
         // Highlight this node, dim others
@@ -292,13 +427,20 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
         tooltip.classed('visible', false);
       });
 
-    // Click -> detail panel
+    // Click -> detail panel (skill nodes only)
     nodeSelection.on('click', (_event, d) => {
-      setDetail({
-        node: d,
-        connected: getConnected(d.id),
-      });
+      if (typeof d.id === 'number') {
+        setDetail({
+          node: d,
+          connected: getConnected(d.id),
+        });
+      }
     });
+
+    // Build custom radial force per category
+    // Each skill is pulled toward a radial distance of R*0.6 from center,
+    // at the angle of its category hub
+    const skillRadialTarget = R * 0.6;
 
     // Force simulation
     const simulation = d3
@@ -307,21 +449,72 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
         'link',
         d3
           .forceLink<SimNode, SimEdge>(simEdges)
-          .id((d) => d.id)
-          .distance((d) => edgeDistance(d.edge_type)),
+          .id((d) => d.id as any)
+          .distance(120)
+          .strength(0.3),
       )
-      .force('charge', d3.forceManyBody<SimNode>().strength(-300))
-      .force('center', d3.forceCenter(width / 2, height / 2))
-      .force('collision', d3.forceCollide<SimNode>().radius((d) => d.radius + 12))
-      .force('x', d3.forceX(width / 2).strength(0.05))
-      .force('y', d3.forceY(height / 2).strength(0.05))
-      .on('tick', () => {
-        edgeSelection
-          .attr('x1', (d) => (d.source as SimNode).x!)
-          .attr('y1', (d) => (d.source as SimNode).y!)
-          .attr('x2', (d) => (d.target as SimNode).x!)
-          .attr('y2', (d) => (d.target as SimNode).y!);
+      .force('charge', d3.forceManyBody<SimNode>().strength((d) => {
+        if (d.isHub || d.isCenter) return 0;
+        return -100;
+      }))
+      .force('collision', d3.forceCollide<SimNode>().radius((d) => d.radius + 8))
+      .force('radial', d3.forceRadial<SimNode>(
+        (d) => {
+          if (d.isCenter) return 0;
+          if (d.isHub) return R;
+          return skillRadialTarget;
+        },
+        cx,
+        cy,
+      ).strength((d) => {
+        if (d.isCenter || d.isHub) return 0;
+        return 0.3;
+      }))
+      .force('categoryPull', () => {
+        // Custom force: pull each skill toward its category hub's angular position
+        for (const node of skillNodes) {
+          const hubAngle = hubAngleMap.get(node.category_id);
+          if (hubAngle === undefined || node.x === undefined || node.y === undefined) continue;
 
+          const targetX = cx + skillRadialTarget * Math.cos(hubAngle);
+          const targetY = cy + skillRadialTarget * Math.sin(hubAngle);
+
+          const dx = targetX - node.x;
+          const dy = targetY - node.y;
+
+          // Apply angular pull (gentle attraction toward the hub's angular sector)
+          const strength = 0.03;
+          node.vx = (node.vx ?? 0) + dx * strength;
+          node.vy = (node.vy ?? 0) + dy * strength;
+        }
+      })
+      .on('tick', () => {
+        // Update edge paths with curved bezier
+        edgeSelection.attr('d', (d) => {
+          const s = d.source as SimNode;
+          const t = d.target as SimNode;
+          if (s.x === undefined || s.y === undefined || t.x === undefined || t.y === undefined) return '';
+
+          const mx = (s.x + t.x) / 2;
+          const my = (s.y + t.y) / 2;
+
+          // Calculate perpendicular offset for curve
+          const dx = t.x - s.x;
+          const dy = t.y - s.y;
+          const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+          const offset = Math.min(30, dist * 0.15);
+
+          // Perpendicular direction
+          const nx = -dy / dist;
+          const ny = dx / dist;
+
+          const cpx = mx + nx * offset;
+          const cpy = my + ny * offset;
+
+          return `M${s.x},${s.y} Q${cpx},${cpy} ${t.x},${t.y}`;
+        });
+
+        // Update skill node positions
         nodeSelection.attr('transform', (d) => `translate(${d.x},${d.y})`);
       });
 
@@ -334,7 +527,7 @@ export function SkillTreeGraph({ nodes, edges }: SkillTreeGraphProps) {
     return () => {
       simulation.stop();
     };
-  }, [nodes, edges, getConnected]);
+  }, [nodes, edges, categories, getConnected]);
 
   return (
     <div ref={containerRef} className="relative w-full h-full">

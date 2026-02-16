@@ -52,9 +52,19 @@ export interface GraphEdge {
   edge_type: string;
 }
 
+export interface CategoryHub {
+  id: number;
+  name: string;
+  color: string;
+  icon: string;
+  skill_count: number;
+  total_xp: number;
+}
+
 export interface GraphData {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  categories: CategoryHub[];
 }
 
 export interface UserStats {
@@ -148,6 +158,24 @@ export interface LogResponse {
   stats: UserStats;
 }
 
+export interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  metadata: string;
+  created_at: string;
+}
+
+export interface ChatAction {
+  type: string;
+  data: Record<string, unknown>;
+}
+
+export interface ChatResponse {
+  message: string;
+  actions: ChatAction[];
+}
+
 export const api = {
   getCategories: () => fetchJSON<Category[]>('/api/categories'),
   getSkills: () => fetchJSON<SkillDetail[]>('/api/skills'),
@@ -161,4 +189,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  getChatHistory: (limit = 50) =>
+    fetchJSON<ChatMessage[]>(`/api/chat/history?limit=${limit}`),
+  sendChatMessage: (message: string) =>
+    fetchJSON<ChatResponse>('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+  clearChatHistory: () =>
+    fetchJSON<{ success: boolean }>('/api/chat/history', { method: 'DELETE' }),
 };
