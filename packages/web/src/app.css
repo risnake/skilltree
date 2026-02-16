@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* Dark theme base */
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+/* XP glow animation */
+@keyframes xp-glow {
+  0%, 100% {
+    text-shadow: 0 0 4px rgba(251, 191, 36, 0.4);
+  }
+  50% {
+    text-shadow: 0 0 16px rgba(251, 191, 36, 0.8), 0 0 32px rgba(251, 191, 36, 0.3);
+  }
+}
+
+@keyframes xp-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes celebration {
+  0% { transform: scale(0.8) rotate(-5deg); opacity: 0; }
+  50% { transform: scale(1.1) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-xp-glow {
+  animation: xp-glow 2s ease-in-out infinite;
+}
+
+.animate-xp-pulse {
+  animation: xp-pulse 0.6s ease-in-out;
+}
+
+.animate-celebration {
+  animation: celebration 0.5s ease-out forwards;
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.4s ease-out forwards;
+}
+
+.animate-count-up {
+  animation: count-up 0.3s ease-out forwards;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Graph tooltip */
+.graph-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #f1f5f9;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 50;
+  max-width: 240px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.graph-tooltip.visible {
+  opacity: 1;
+}
+
+.graph-tooltip .tooltip-name {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.graph-tooltip .tooltip-category {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.graph-tooltip .tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.graph-tooltip .tooltip-xp {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+/* D3 graph node labels */
+.node-label {
+  fill: #94a3b8;
+  font-size: 11px;
+  text-anchor: middle;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* D3 edge arrow markers */
+.edge-line {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 1.5;
+}
+
+.edge-line.prerequisite {
+  stroke-dasharray: none;
+}
+
+.edge-line.related {
+  stroke-dasharray: 6 4;
+}
+
+.edge-line.parent_child {
+  stroke-width: 2.5;
+}
